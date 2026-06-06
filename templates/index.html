@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Universal Translator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      width: 100%;
+      background: linear-gradient(135deg, #1a73e8, #0d47a1);
+      color: white;
+      padding: 18px 32px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.5px; }
+    header p  { font-size: 0.85rem; opacity: 0.8; margin-top: 4px; }
+
+    .container { width: 100%; max-width: 960px; padding: 28px 16px; }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 2px 14px rgba(0,0,0,0.07);
+      margin-bottom: 24px;
+    }
+
+    .section-label {
+      font-weight: 700;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 1rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.5;
+    }
+
+    textarea:focus { border-color: #1a73e8; }
+
+    /* Language selector */
+    .lang-toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .lang-toolbar input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      padding: 8px 14px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .lang-toolbar input[type="text"]:focus { border-color: #1a73e8; }
+
+    .toolbar-btn {
+      padding: 8px 14px;
+      border: 1.5px solid #ddd;
+      background: white;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      color: #444;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .toolbar-btn:hover { background: #f0f4ff; border-color: #1a73e8; color: #1a73e8; }
+
+    .lang-grid {
+      max-height: 260px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .lang-grid::-webkit-scrollbar { width: 6px; }
+    .lang-grid::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+
+    .lang-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1.5px solid #e8e8e8;
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+
+    .lang-item:hover  { border-color: #1a73e8; background: #f0f4ff; }
+    .lang-item.hidden { display: none; }
+
+    .lang-item input { accent-color: #1a73e8; width: 15px; height: 15px; flex-shrink: 0; }
+
+    .lang-item .lang-en   { font-size: 0.85rem; font-weight: 600; color: #333; }
+    .lang-item .lang-native { font-size: 0.78rem; color: #888; }
+
+    .selected-count {
+      font-size: 0.82rem;
+      color: #1a73e8;
+      font-weight: 600;
+    }
+
+    .btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 14px;
+      background: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover    { background: #1558b0; }
+    .btn:disabled { background: #aac4f0; cursor: not-allowed; }
+
+    /* Results */
+    .results { display: none; }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .result-card {
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      border-left: 4px solid #1a73e8;
+      background: white;
+      animation: fadeUp 0.25s ease forwards;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-card .r-lang {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .result-card .r-name   { font-size: 0.78rem; font-weight: 700; color: #1a73e8; text-transform: uppercase; letter-spacing: 0.5px; }
+    .result-card .r-native { font-size: 0.78rem; color: #aaa; }
+    .result-card .r-text   { font-size: 1rem; color: #222; line-height: 1.55; word-break: break-word; }
+
+    .copy-btn {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: #888;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .copy-btn:hover { color: #1a73e8; }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,0.35);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg { color: #d32f2f; font-size: 0.85rem; margin-top: 6px; display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Universal Translator</h1>
+  <p>Translate text into any of 137+ languages powered by Microsoft Azure AI</p>
+</header>
+
+<div class="container">
+
+  <!-- Input card -->
+  <div class="card">
+    <div class="section-label">Text to translate</div>
+    <textarea id="inputText" placeholder="Type or paste any text here…"></textarea>
+    <div class="error-msg" id="errorMsg">Please enter some text before translating.</div>
+  </div>
+
+  <!-- Language picker card -->
+  <div class="card">
+    <div class="lang-toolbar">
+      <div class="section-label" style="margin:0">Select languages</div>
+      <span class="selected-count" id="selectedCount">3 selected</span>
+      <input type="text" id="langSearch" placeholder="Search language…" oninput="filterLangs(this.value)"/>
+      <button class="toolbar-btn" onclick="selectAll()">Select all</button>
+      <button class="toolbar-btn" onclick="clearAll()">Clear all</button>
+    </div>
+
+    <div class="lang-grid" id="langGrid">
+      {% for code, info in languages.items() %}
+      <label class="lang-item" data-name="{{ info.name | lower }}" data-native="{{ info.nativeName | lower }}">
+        <input type="checkbox" value="{{ code }}"
+          {% if code in ['hi', 'fr', 'es'] %} checked {% endif %}
+          onchange="updateCount()" />
+        <div>
+          <div class="lang-en">{{ info.name }}</div>
+          <div class="lang-native">{{ info.nativeName }}</div>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+
+    <button class="btn" id="translateBtn" onclick="doTranslate()">
+      Translate
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div class="results card" id="resultsSection">
+    <div class="section-label" style="margin-bottom:16px">Results</div>
+    <div class="result-grid" id="resultGrid"></div>
+  </div>
+
+</div>
+
+<script>
+  function updateCount() {
+    const n = document.querySelectorAll('#langGrid input:checked').length;
+    document.getElementById('selectedCount').textContent = `${n} selected`;
+  }
+
+  function filterLangs(q) {
+    q = q.toLowerCase();
+    document.querySelectorAll('#langGrid .lang-item').forEach(el => {
+      const match = !q || el.dataset.name.includes(q) || el.dataset.native.includes(q);
+      el.classList.toggle('hidden', !match);
+    });
+  }
+
+  function selectAll() {
+    document.querySelectorAll('#langGrid .lang-item:not(.hidden) input').forEach(cb => cb.checked = true);
+    updateCount();
+  }
+
+  function clearAll() {
+    document.querySelectorAll('#langGrid input').forEach(cb => cb.checked = false);
+    updateCount();
+  }
+
+  async function doTranslate() {
+    const text = document.getElementById('inputText').value.trim();
+    const errorMsg = document.getElementById('errorMsg');
+    const btn = document.getElementById('translateBtn');
+
+    if (!text) { errorMsg.style.display = 'block'; return; }
+    errorMsg.style.display = 'none';
+
+    const langs = Array.from(document.querySelectorAll('#langGrid input:checked')).map(cb => cb.value);
+    if (!langs.length) { alert('Please select at least one language.'); return; }
+
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner"></div> Translating…';
+
+    try {
+      const res = await fetch('/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, langs })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      const grid = document.getElementById('resultGrid');
+      grid.innerHTML = '';
+
+      data.translations.forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'result-card';
+        div.innerHTML = `
+          <div class="r-lang">
+            <span class="r-name">${t.name}</span>
+            <span class="r-native">${t.nativeName}</span>
+          </div>
+          <div class="r-text" dir="${t.dir}">${t.text}</div>
+          <button class="copy-btn" onclick="copyText(this, '${t.text.replace(/'/g,"\\'")}')">Copy</button>`;
+        grid.appendChild(div);
+      });
+
+      document.getElementById('resultsSection').style.display = 'block';
+      document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      alert('Translation failed: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Translate';
+    }
+  }
+
+  function copyText(btn, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 1500);
+    });
+  }
+</script>
+
+</body>
+</html>
